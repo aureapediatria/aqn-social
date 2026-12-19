@@ -2,7 +2,8 @@
 
 Cada post é uma pasta fila/AAAA-MM-DDTHHMM_nome/ (horário de Brasília) com
 1.jpg (2.jpg, 3.jpg... vira carrossel) e legenda.txt.
-Publica no máximo um post por execução e move a pasta para publicados/.
+Publica todos os posts vencidos (do mais antigo ao mais novo) e move cada pasta
+para publicados/.
 Usa a Graph API do Facebook com o token de usuário do sistema (não expira).
 """
 import json, os, shutil, sys, time, urllib.parse, urllib.request
@@ -41,15 +42,16 @@ def wait_ready(cid):
     sys.exit(f"Container {cid} não ficou pronto")
 
 
-def due_post(now):
+def due_posts(now):
+    out = []
     for name in sorted(os.listdir("fila")):
         try:
             when = datetime.strptime(name.split("_")[0], "%Y-%m-%dT%H%M").replace(tzinfo=BRT)
         except ValueError:
             continue
         if when <= now:
-            return name
-    return None
+            out.append(name)
+    return out
 
 
 def ig_account():
@@ -68,17 +70,23 @@ def main():
             wait_ready(cid)
             print(f"Imagem de {nxt[0]} aceita pelo Instagram (rascunho {cid}, não publicado).")
         return
-    name = due_post(datetime.now(BRT))
-    if not name:
+    names = due_posts(datetime.now(BRT))
+    if not names:
         print("Nada vencido na fila.")
         return
+    ig = ig_account()
+    for i, name in enumerate(names):
+        if i:
+            time.sleep(20)
+        publish(ig, name)
+
+
+def publish(ig, name):
     folder = os.path.join("fila", name)
     caption = open(os.path.join(folder, "legenda.txt"), encoding="utf-8").read().strip()
     images = sorted(f for f in os.listdir(folder) if f.lower().endswith(".jpg"))
     urls = [RAW + urllib.parse.quote(f"{folder}/{f}") for f in images]
-    ig = ig_account()
     uid = ig["id"]
-    me = {"username": ig.get("username")}
     if len(urls) == 1:
         cid = call("POST", f"{uid}/media", image_url=urls[0], caption=caption)["id"]
     else:
@@ -96,9 +104,8 @@ def main():
     dest = os.path.join("publicados", name)
     shutil.move(folder, dest)
     with open(os.path.join(dest, "resultado.json"), "w") as f:
-        json.dump({"conta": me.get("username"), "media_id": media, **info}, f, indent=2)
-    print(f"Publicado {name}: {info.get('permalink')}")
-
+        json.dump({"conta": ig.get("username"), "media_id": media, **info}, f, indent=2)
+    print(f"Publicado {name}: {info.get('permalink')}", flush=True)
 
 if __name__ == "__main__":
     main()
