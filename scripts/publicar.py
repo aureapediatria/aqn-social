@@ -61,6 +61,12 @@ def main():
     if os.environ.get("TESTE"):
         ig = ig_account()
         print(f"Conexão OK: @{ig.get('username')} (id {ig['id']})")
+        nxt = sorted(d for d in os.listdir("fila") if not d.startswith("."))
+        if nxt:
+            img = RAW + urllib.parse.quote(f"fila/{nxt[0]}/1.jpg")
+            cid = call("POST", f"{ig['id']}/media", image_url=img, caption="teste")["id"]
+            wait_ready(cid)
+            print(f"Imagem de {nxt[0]} aceita pelo Instagram (rascunho {cid}, não publicado).")
         return
     name = due_post(datetime.now(BRT))
     if not name:
