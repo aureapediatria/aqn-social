@@ -1,0 +1,35 @@
+name: Publicar no Instagram
+on:
+  schedule:
+    - cron: "17 * * * *"   # confere a fila a cada hora
+  workflow_dispatch:
+    inputs:
+      teste:
+        description: "Só conferir a conexão, sem publicar"
+        type: boolean
+        default: true
+permissions:
+  contents: write
+concurrency: publicar
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Token
+        env:
+          IG_TOKEN: ${{ secrets.IG_TOKEN }}
+        run: |
+          if [ -z "$IG_TOKEN" ]; then echo "Sem token ainda; nada a fazer."; echo "SEM_TOKEN=1" >> "$GITHUB_ENV"; fi
+      - name: Publicar próximo post vencido
+        if: env.SEM_TOKEN != '1'
+        env:
+          IG_TOKEN: ${{ secrets.IG_TOKEN }}
+          TESTE: ${{ inputs.teste && '1' || '' }}
+        run: python3 scripts/publicar.py
+      - name: Registrar
+        run: |
+          git config user.name "agente-social"
+          git config user.email "agente-social@users.noreply.github.com"
+          git add -A .
+          git diff --cached --quiet || (git commit -m "Publicado no Instagram" && git push)
