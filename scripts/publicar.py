@@ -44,7 +44,7 @@ def wait_ready(cid):
 
 def due_posts(now):
     out = []
-    for name in sorted(os.listdir("fila")):
+    for name in sorted(os.listdir("fila")) if os.path.isdir("fila") else []:
         try:
             when = datetime.strptime(name.split("_")[0], "%Y-%m-%dT%H%M").replace(tzinfo=BRT)
         except ValueError:
